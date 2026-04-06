@@ -13,7 +13,8 @@
       "Bash(python -m pytest tests/test_security.py tests/test_llm_provider.py tests/test_extractor.py tests/test_research_monitor.py -v --tb=short)",
       "Bash(python -m pytest tests/test_security.py tests/test_llm_provider.py tests/test_extractor.py tests/test_research_monitor.py tests/test_analyzer.py tests/test_content_generator.py -v --tb=short)",
       "Bash(python -m pytest tests/test_auth_routes.py tests/test_ingest_routes.py tests/test_content_routes.py -v --tb=short)",
-      "Bash(python -m pytest tests/ -v --tb=short)"
+      "Bash(python -m pytest tests/ -v --tb=short)",
+      "Bash(git config:*)"
     ]
   }
 }
