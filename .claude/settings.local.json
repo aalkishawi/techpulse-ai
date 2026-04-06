@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm --version)",
+      "Bash(find . -name \"*.py\" -exec sed -i 's/from backend\\\\.app\\\\./from app./g' {} +)",
+      "Bash(xargs wc:*)",
+      "Bash(python -c \":*)",
+      "Bash(pip install:*)",
+      "Bash(timeout 10 python -c \":*)",
+      "Bash(npm install:*)",
+      "Bash(npx next:*)",
+      "Bash(find backend/tests -type f -name *.py)",
+      "Bash(python -m pytest tests/test_security.py tests/test_llm_provider.py tests/test_extractor.py tests/test_research_monitor.py -v --tb=short)",
+      "Bash(python -m pytest tests/test_security.py tests/test_llm_provider.py tests/test_extractor.py tests/test_research_monitor.py tests/test_analyzer.py tests/test_content_generator.py -v --tb=short)",
+      "Bash(python -m pytest tests/test_auth_routes.py tests/test_ingest_routes.py tests/test_content_routes.py -v --tb=short)",
+      "Bash(python -m pytest tests/ -v --tb=short)"
+    ]
+  }
+}
