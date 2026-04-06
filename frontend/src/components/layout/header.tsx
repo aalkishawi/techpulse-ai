@@ -136,9 +136,9 @@ export function Header() {
                 ))}
               </div>
               <div className="p-2">
-                <button className="w-full rounded-lg py-2 text-center text-xs font-medium text-accent-blue hover:bg-accent-blue/10">
+                <a href="/inbox" className="block w-full rounded-lg py-2 text-center text-xs font-medium text-accent-blue hover:bg-accent-blue/10">
                   View all notifications
-                </button>
+                </a>
               </div>
             </div>
           )}
@@ -166,16 +166,23 @@ export function Header() {
                 <p className="text-xs text-navy-400">admin@fortress.io</p>
               </div>
               <div className="p-1">
-                <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-navy-200 hover:bg-surface-lighter hover:text-navy-50">
+                <a href="/settings" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-navy-200 hover:bg-surface-lighter hover:text-navy-50">
                   <User className="h-4 w-4" />
                   Profile
-                </button>
-                <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-navy-200 hover:bg-surface-lighter hover:text-navy-50">
+                </a>
+                <a href="/settings" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-navy-200 hover:bg-surface-lighter hover:text-navy-50">
                   <Settings className="h-4 w-4" />
                   Settings
-                </button>
+                </a>
                 <div className="my-1 border-t border-surface-border" />
-                <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-400 hover:bg-red-500/10">
+                <button
+                  onClick={() => {
+                    localStorage.removeItem("access_token");
+                    localStorage.removeItem("refresh_token");
+                    window.location.href = "/login";
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-400 hover:bg-red-500/10"
+                >
                   <LogOut className="h-4 w-4" />
                   Sign Out
                 </button>
