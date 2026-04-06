@@ -271,11 +271,13 @@ export default function DashboardPage() {
             ) : (
             <div className="space-y-3">
               {feedItems.map((item: any) => (
-                <div
+                <Link
                   key={item.id}
-                  className="flex items-start gap-3 rounded-lg border border-surface-border/50 bg-surface-light/50 p-3 transition-colors hover:bg-surface-light"
+                  href={item.source_url ? item.source_url : `/studio/${item.id}`}
+                  target={item.source_url ? "_blank" : undefined}
+                  className="flex items-start gap-3 rounded-lg border border-surface-border/50 bg-surface-light/50 p-3 transition-colors hover:bg-surface-light hover:border-accent-blue/30 cursor-pointer"
                 >
-                  <ScoreBadge score={item.score ?? item.breakthrough_score ?? 0} size="md" />
+                  <ScoreBadge score={item.score ?? item.breakthrough_score ?? item.overall_score ?? 0} size="md" />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-navy-50 leading-snug">
                       {item.title}
@@ -291,10 +293,8 @@ export default function DashboardPage() {
                       ))}
                     </div>
                   </div>
-                  <Button variant="ghost" size="icon-sm">
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
+                  <ExternalLink className="h-3.5 w-3.5 text-navy-400 flex-shrink-0 mt-1" />
+                </Link>
               ))}
             </div>
             )}
