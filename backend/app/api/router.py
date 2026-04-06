@@ -10,6 +10,7 @@ from app.api.routes import (
     content,
     ingest,
     intelligence,
+    process,
     research,
     settings,
     sources,
@@ -26,6 +27,7 @@ api_router.include_router(auth.router)
 api_router.include_router(ingest.router)
 api_router.include_router(intelligence.router)
 api_router.include_router(analysis.router)
+api_router.include_router(process.router)
 
 # Content & media
 api_router.include_router(content.router)
