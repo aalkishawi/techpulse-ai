@@ -173,23 +173,54 @@ async def run_llm_analysis(content: str, title: str, content_type: str) -> dict[
     """Run the analysis pipeline using the configured LLM."""
     from app.services.llm_provider import LLMService, LLMProvider, ModelTier
 
-    if not settings.ANTHROPIC_API_KEY and not settings.OPENAI_API_KEY:
+    if not settings.ANTHROPIC_API_KEY and not settings.OPENAI_API_KEY and not settings.GEMINI_API_KEY and not settings.GROQ_API_KEY:
         raise HTTPException(
             status_code=500,
-            detail="No LLM API key configured. Set ANTHROPIC_API_KEY or OPENAI_API_KEY in .env"
+            detail="No LLM API key configured. Set GROQ_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY, or OPENAI_API_KEY in .env"
         )
 
     llm = LLMService(
         primary_provider=LLMProvider(settings.DEFAULT_LLM_PROVIDER),
         anthropic_api_key=settings.ANTHROPIC_API_KEY,
         openai_api_key=settings.OPENAI_API_KEY,
+        gemini_api_key=settings.GEMINI_API_KEY,
+        groq_api_key=settings.GROQ_API_KEY,
     )
 
-    # Truncate very long content for cost efficiency
-    analysis_content = content[:15000] if len(content) > 15000 else content
+    # Truncate content — Groq free tier has 6000 token/min limit
+    # 1 token ≈ 0.75 words, so 2000 words ≈ 2700 tokens (leaves room for prompt + output)
+    max_words = 2000
+    words = content.split()
+    if len(words) > max_words:
+        analysis_content = " ".join(words[:max_words])
+        logger.info(f"Truncated content from {len(words)} to {max_words} words for analysis")
+    else:
+        analysis_content = content
+
+    # Helper to handle retries on rate limits
+    async def _generate_with_retry(prompt: str, system: str, tier=ModelTier.FAST, temp=0.3, max_tok=2000, json_m=False, retries=2):
+        import asyncio
+        for attempt in range(retries + 1):
+            try:
+                return await llm.generate(
+                    prompt=prompt, system_prompt=system, model_tier=tier,
+                    temperature=temp, max_tokens=max_tok, json_mode=json_m,
+                )
+            except Exception as e:
+                err_str = str(e)
+                if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "rate" in err_str.lower():
+                    if attempt < retries:
+                        wait = 15 * (attempt + 1)
+                        logger.warning(f"Rate limited, waiting {wait}s (attempt {attempt+1})")
+                        await asyncio.sleep(wait)
+                        continue
+                    raise HTTPException(status_code=429, detail=f"LLM rate limit exceeded after {retries} retries. Please wait a minute and try again.")
+                elif "401" in err_str or "API key" in err_str.lower():
+                    raise HTTPException(status_code=401, detail=f"LLM API key is invalid or has no credits: {err_str[:200]}")
+                raise HTTPException(status_code=500, detail=f"LLM generation failed: {err_str[:300]}")
 
     # Score and classify
-    scoring_response = await llm.generate(
+    scoring_response = await _generate_with_retry(
         prompt=f"""Analyze this {content_type} content and provide a structured assessment.
 
 TITLE: {title}
@@ -209,10 +240,10 @@ Respond with valid JSON:
     "short_summary": "<2-3 sentence summary>",
     "key_points": ["point1", "point2", "point3", "point4", "point5"]
 }}""",
-        system_prompt="You are TechPulse AI, an expert technology analyst. Analyze the content thoroughly and provide accurate, calibrated scores. Be specific about what the content covers.",
-        model_tier=ModelTier.FAST,
-        temperature=0.3,
-        json_mode=True,
+        system="You are TechPulse AI, an expert technology analyst. Analyze the content thoroughly and provide accurate, calibrated scores. Be specific about what the content covers.",
+        tier=ModelTier.FAST,
+        temp=0.3,
+        json_m=True,
     )
 
     import json
@@ -267,7 +298,7 @@ KEY POINTS:
 TAGS: {tags}
 
 FULL CONTENT:
-{content[:10000]}
+{content[:2500]}
 
 INSTRUCTIONS:
 - Write a complete 800-1500 word blog article
@@ -289,7 +320,7 @@ KEY POINTS:
 {key_points}
 
 FULL CONTENT:
-{content[:6000]}
+{content[:2000]}
 
 INSTRUCTIONS:
 - Write 150-300 words
@@ -310,7 +341,7 @@ KEY POINTS:
 {key_points}
 
 FULL CONTENT:
-{content[:10000]}
+{content[:2500]}
 
 INSTRUCTIONS:
 - Write a 300-500 word executive summary
@@ -327,7 +358,7 @@ SOURCE: {title} ({content_type})
 SUMMARY: {summary}
 
 FULL CONTENT:
-{content[:6000]}
+{content[:2000]}
 
 INSTRUCTIONS:
 - Write 200-400 words
@@ -344,7 +375,7 @@ KEY POINTS:
 {key_points}
 
 FULL CONTENT:
-{content[:10000]}
+{content[:2500]}
 
 INSTRUCTIONS:
 - Write a 5-8 minute narration script
@@ -363,7 +394,7 @@ KEY POINTS:
 {key_points}
 
 FULL CONTENT:
-{content[:10000]}
+{content[:2500]}
 
 INSTRUCTIONS:
 - Write 600-1000 words
@@ -380,7 +411,7 @@ INSTRUCTIONS:
         system_prompt="You are TechPulse AI, a professional technology intelligence analyst. Generate high-quality, specific content based on the source material provided. Never be generic — always reference specific details from the source.",
         model_tier=ModelTier.STANDARD,
         temperature=0.7,
-        max_tokens=4000,
+        max_tokens=2000,
     )
 
     # Extract title from generated content
@@ -436,11 +467,15 @@ async def process_url_direct(body: ProcessURLRequest):
         primary_provider=LLMProvider(settings.DEFAULT_LLM_PROVIDER),
         anthropic_api_key=settings.ANTHROPIC_API_KEY,
         openai_api_key=settings.OPENAI_API_KEY,
+        gemini_api_key=settings.GEMINI_API_KEY,
+        groq_api_key=settings.GROQ_API_KEY,
     )
 
+    # Generate outputs sequentially to avoid rate limits on free tier
     import asyncio
-    output_tasks = [
-        generate_output(
+    outputs = []
+    for ot in body.output_types:
+        output = await generate_output(
             llm_service=llm,
             content=extracted["content"],
             title=extracted["title"],
@@ -449,9 +484,10 @@ async def process_url_direct(body: ProcessURLRequest):
             tone=body.tone,
             content_type=extracted["content_type"],
         )
-        for ot in body.output_types
-    ]
-    outputs = await asyncio.gather(*output_tasks)
+        outputs.append(output)
+        # Small delay between requests to stay under rate limits
+        if len(body.output_types) > 1:
+            await asyncio.sleep(2)
     logger.info(f"Generated {len(outputs)} outputs")
 
     return ProcessResponse(
@@ -485,6 +521,8 @@ async def process_text_direct(body: ProcessFileRequest):
         primary_provider=LLMProvider(settings.DEFAULT_LLM_PROVIDER),
         anthropic_api_key=settings.ANTHROPIC_API_KEY,
         openai_api_key=settings.OPENAI_API_KEY,
+        gemini_api_key=settings.GEMINI_API_KEY,
+        groq_api_key=settings.GROQ_API_KEY,
     )
 
     import asyncio

@@ -72,8 +72,10 @@ class Settings(BaseSettings):
     # --- LLM Providers ---
     ANTHROPIC_API_KEY: str = ""
     OPENAI_API_KEY: str = ""
-    DEFAULT_LLM_PROVIDER: str = "anthropic"
-    DEFAULT_LLM_MODEL: str = "claude-sonnet-4-20250514"
+    GEMINI_API_KEY: str = ""
+    GROQ_API_KEY: str = ""
+    DEFAULT_LLM_PROVIDER: str = "groq"
+    DEFAULT_LLM_MODEL: str = "gemini-2.0-flash"
 
     # --- SMTP ---
     SMTP_HOST: str = "localhost"
@@ -92,7 +94,11 @@ class Settings(BaseSettings):
         return self.ENVIRONMENT == Environment.PRODUCTION
 
 
-@lru_cache(maxsize=1)
+_settings_instance: Settings | None = None
+
 def get_settings() -> Settings:
-    """Cached singleton so env is only parsed once per process."""
-    return Settings()
+    """Singleton so env is only parsed once per process."""
+    global _settings_instance
+    if _settings_instance is None:
+        _settings_instance = Settings()
+    return _settings_instance

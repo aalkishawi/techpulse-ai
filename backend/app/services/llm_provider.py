@@ -19,6 +19,8 @@ logger = logging.getLogger(__name__)
 class LLMProvider(str, Enum):
     ANTHROPIC = "anthropic"
     OPENAI = "openai"
+    GEMINI = "gemini"
+    GROQ = "groq"
 
 
 class ModelTier(str, Enum):
@@ -39,6 +41,16 @@ MODEL_MAP: dict[LLMProvider, dict[ModelTier, str]] = {
         ModelTier.FAST: "gpt-4o-mini",
         ModelTier.STANDARD: "gpt-4o",
         ModelTier.PREMIUM: "gpt-4o",
+    },
+    LLMProvider.GEMINI: {
+        ModelTier.FAST: "gemini-2.0-flash",
+        ModelTier.STANDARD: "gemini-2.5-flash-preview-04-17",
+        ModelTier.PREMIUM: "gemini-2.5-pro-preview-03-25",
+    },
+    LLMProvider.GROQ: {
+        ModelTier.FAST: "llama-3.1-8b-instant",
+        ModelTier.STANDARD: "llama-3.3-70b-versatile",
+        ModelTier.PREMIUM: "llama-3.3-70b-versatile",
     },
 }
 
@@ -220,6 +232,150 @@ class OpenAIClient(BaseLLMClient):
         return await self.generate(messages, model_tier, max_tokens)
 
 
+class GroqClient(BaseLLMClient):
+    """Groq API client — free tier with Llama 3. Very fast inference."""
+
+    def __init__(self, api_key: str):
+        self.api_key = api_key
+        self._client = None
+
+    async def _get_client(self):
+        if self._client is None:
+            from groq import AsyncGroq
+            self._client = AsyncGroq(api_key=self.api_key)
+        return self._client
+
+    async def generate(
+        self,
+        messages: list[LLMMessage],
+        model_tier: ModelTier = ModelTier.STANDARD,
+        max_tokens: int = 4096,
+        temperature: float = 0.7,
+        system_prompt: str | None = None,
+        json_mode: bool = False,
+    ) -> LLMResponse:
+        client = await self._get_client()
+        model = MODEL_MAP[LLMProvider.GROQ][model_tier]
+
+        api_messages = []
+        if system_prompt:
+            api_messages.append({"role": "system", "content": system_prompt})
+        for msg in messages:
+            if msg.role == "system":
+                api_messages.insert(0, {"role": "system", "content": msg.content if isinstance(msg.content, str) else str(msg.content)})
+            else:
+                api_messages.append({"role": msg.role, "content": msg.content if isinstance(msg.content, str) else str(msg.content)})
+
+        start = time.monotonic()
+        kwargs: dict[str, Any] = {
+            "model": model,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "messages": api_messages,
+        }
+        if json_mode:
+            kwargs["response_format"] = {"type": "json_object"}
+
+        response = await client.chat.completions.create(**kwargs)
+        latency = int((time.monotonic() - start) * 1000)
+
+        content = response.choices[0].message.content or ""
+        return LLMResponse(
+            content=content,
+            model=model,
+            input_tokens=response.usage.prompt_tokens if response.usage else 0,
+            output_tokens=response.usage.completion_tokens if response.usage else 0,
+            latency_ms=latency,
+        )
+
+    async def generate_with_vision(self, messages: list[LLMMessage], model_tier: ModelTier = ModelTier.STANDARD, max_tokens: int = 4096) -> LLMResponse:
+        return await self.generate(messages, model_tier, max_tokens)
+
+
+class GeminiClient(BaseLLMClient):
+    """Google Gemini API client. Free tier: 15 RPM, 1M tokens/day."""
+
+    def __init__(self, api_key: str):
+        self.api_key = api_key
+        self._client = None
+
+    def _get_client(self):
+        if self._client is None:
+            from google import genai
+            self._client = genai.Client(api_key=self.api_key)
+        return self._client
+
+    async def generate(
+        self,
+        messages: list[LLMMessage],
+        model_tier: ModelTier = ModelTier.STANDARD,
+        max_tokens: int = 4096,
+        temperature: float = 0.7,
+        system_prompt: str | None = None,
+        json_mode: bool = False,
+    ) -> LLMResponse:
+        from google.genai import types
+
+        client = self._get_client()
+        model = MODEL_MAP[LLMProvider.GEMINI][model_tier]
+
+        # Build contents
+        contents = []
+        for msg in messages:
+            if msg.role == "system":
+                system_prompt = msg.content if isinstance(msg.content, str) else str(msg.content)
+                continue
+            role = "user" if msg.role == "user" else "model"
+            text = msg.content if isinstance(msg.content, str) else str(msg.content)
+            contents.append(types.Content(role=role, parts=[types.Part(text=text)]))
+
+        config = types.GenerateContentConfig(
+            temperature=temperature,
+            max_output_tokens=max_tokens,
+        )
+        if system_prompt:
+            config.system_instruction = system_prompt
+        if json_mode:
+            config.response_mime_type = "application/json"
+
+        start = time.monotonic()
+        # Use sync client in async context (Gemini SDK is sync)
+        import asyncio
+        loop = asyncio.get_event_loop()
+        response = await loop.run_in_executor(
+            None,
+            lambda: client.models.generate_content(
+                model=model,
+                contents=contents,
+                config=config,
+            ),
+        )
+        latency = int((time.monotonic() - start) * 1000)
+
+        content = response.text or ""
+        if json_mode:
+            content = _extract_json(content)
+
+        input_tokens = getattr(response.usage_metadata, 'prompt_token_count', 0) or 0
+        output_tokens = getattr(response.usage_metadata, 'candidates_token_count', 0) or 0
+
+        return LLMResponse(
+            content=content,
+            model=model,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            latency_ms=latency,
+        )
+
+    async def generate_with_vision(
+        self,
+        messages: list[LLMMessage],
+        model_tier: ModelTier = ModelTier.STANDARD,
+        max_tokens: int = 4096,
+    ) -> LLMResponse:
+        return await self.generate(messages, model_tier, max_tokens)
+
+
 class LLMService:
     """
     Unified LLM service. All application code uses this — never calls providers directly.
@@ -231,6 +387,8 @@ class LLMService:
         primary_provider: LLMProvider = LLMProvider.ANTHROPIC,
         anthropic_api_key: str | None = None,
         openai_api_key: str | None = None,
+        gemini_api_key: str | None = None,
+        groq_api_key: str | None = None,
     ):
         self.primary_provider = primary_provider
         self._clients: dict[LLMProvider, BaseLLMClient] = {}
@@ -239,6 +397,10 @@ class LLMService:
             self._clients[LLMProvider.ANTHROPIC] = AnthropicClient(anthropic_api_key)
         if openai_api_key:
             self._clients[LLMProvider.OPENAI] = OpenAIClient(openai_api_key)
+        if gemini_api_key:
+            self._clients[LLMProvider.GEMINI] = GeminiClient(gemini_api_key)
+        if groq_api_key:
+            self._clients[LLMProvider.GROQ] = GroqClient(groq_api_key)
 
     def _get_client(self, provider: LLMProvider | None = None) -> BaseLLMClient:
         provider = provider or self.primary_provider

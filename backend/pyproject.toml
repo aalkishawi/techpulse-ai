@@ -37,6 +37,7 @@ dependencies = [
     # TTS and media
     "edge-tts>=6.1.0",
     "youtube-transcript-api>=1.0.0",
+    "google-genai>=1.0.0",
     # Whisper (optional — install separately for transcription)
     # "faster-whisper>=1.0.0",
 ]

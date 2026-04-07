@@ -14,7 +14,25 @@
       "Bash(python -m pytest tests/test_security.py tests/test_llm_provider.py tests/test_extractor.py tests/test_research_monitor.py tests/test_analyzer.py tests/test_content_generator.py -v --tb=short)",
       "Bash(python -m pytest tests/test_auth_routes.py tests/test_ingest_routes.py tests/test_content_routes.py -v --tb=short)",
       "Bash(python -m pytest tests/ -v --tb=short)",
-      "Bash(git config:*)"
+      "Bash(git config:*)",
+      "Bash(curl -s http://localhost:8000/health)",
+      "Bash(curl -s -X OPTIONS http://localhost:8000/api/v1/process/url -H \"Origin: http://localhost:3000\" -H \"Access-Control-Request-Method: POST\" -H \"Access-Control-Request-Headers: Content-Type\" -D -)",
+      "Bash(curl -s -X POST http://localhost:8000/api/v1/process/url -H \"Content-Type: application/json\" -d '{\"\"\"\"url\"\"\"\":\"\"\"\"https://www.youtube.com/watch?v=E0Q96IKXx6Q\"\"\"\",\"\"\"\"output_types\"\"\"\":[\"\"\"\"blog\"\"\"\"],\"\"\"\"tone\"\"\"\":\"\"\"\"professional_corporate\"\"\"\"}')",
+      "Bash(curl -s -X POST http://localhost:8000/api/v1/process/url -H \"Content-Type: application/json\" -d '{\"\"url\"\":\"\"https://www.youtube.com/watch?v=E0Q96IKXx6Q\"\",\"\"output_types\"\":[\"\"blog\"\"],\"\"tone\"\":\"\"professional_corporate\"\"}' -w \"\\\\nHTTP_CODE: %{http_code}\\\\n\")",
+      "Bash(curl -s -X POST http://localhost:8000/api/v1/process/url -H \"Content-Type: application/json\" -d '{\"\"url\"\":\"\"https://www.youtube.com/watch?v=E0Q96IKXx6Q\"\",\"\"output_types\"\":[\"\"blog\"\"],\"\"tone\"\":\"\"professional_corporate\"\"}')",
+      "Bash(taskkill /f /im uvicorn.exe)",
+      "Bash(taskkill /f /im python.exe /fi \"WINDOWTITLE eq *uvicorn*\")",
+      "Bash(curl -s -w \"\\\\nHTTP_CODE:%{http_code}\" -X POST http://localhost:8000/api/v1/process/url -H \"Content-Type: application/json\" -d '{\"\"url\"\":\"\"https://www.youtube.com/watch?v=E0Q96IKXx6Q\"\",\"\"output_types\"\":[\"\"executive_summary\"\"],\"\"tone\"\":\"\"professional_corporate\"\"}')",
+      "Bash(netstat -ano)",
+      "Bash(taskkill /f /pid 6528)",
+      "Bash(cmd //c \"taskkill /f /pid 6528\")",
+      "Bash(curl -s -w \"\\\\nHTTP:%{http_code}\" -X POST http://localhost:8000/api/v1/process/url -H \"Content-Type: application/json\" -d '{\"\"\"\"url\"\"\"\":\"\"\"\"https://www.youtube.com/watch?v=E0Q96IKXx6Q\"\"\"\",\"\"\"\"output_types\"\"\"\":[\"\"\"\"executive_summary\"\"\"\"],\"\"\"\"tone\"\"\"\":\"\"\"\"professional_corporate\"\"\"\"}')",
+      "Bash(echo \"ENV_VAR: $ANTHROPIC_API_KEY\")",
+      "Bash(python -c \"import os; print\\(f''OS env: {os.environ.get\\(\"\"ANTHROPIC_API_KEY\"\", \"\"NOT SET\"\"\\)}''\\)\")",
+      "Bash(cmd //c \"taskkill /f /pid 17876\")",
+      "Bash(curl -s -X POST http://localhost:8000/api/v1/process/url -H \"Content-Type: application/json\" -d '{\"\"\"\"url\"\"\"\":\"\"\"\"https://www.youtube.com/watch?v=E0Q96IKXx6Q\"\"\"\",\"\"\"\"output_types\"\"\"\":[\"\"\"\"executive_summary\"\"\"\"],\"\"\"\"tone\"\"\"\":\"\"\"\"professional_corporate\"\"\"\"}' -w \"\\\\nHTTP:%{http_code}\")",
+      "Bash(curl -s -X POST http://localhost:8000/api/v1/process/url -H \"Content-Type: application/json\" -d '{\"\"\"\"url\"\"\"\":\"\"\"\"https://www.youtube.com/watch?v=E0Q96IKXx6Q\"\"\"\",\"\"\"\"output_types\"\"\"\":[\"\"\"\"executive_summary\"\"\"\"],\"\"\"\"tone\"\"\"\":\"\"\"\"professional_corporate\"\"\"\"}')",
+      "Bash(curl -s -w \"\\\\nHTTP:%{http_code}\" -X POST http://localhost:8000/api/v1/process/url -H \"Content-Type: application/json\" -d '{\"\"url\"\":\"\"https://www.youtube.com/watch?v=E0Q96IKXx6Q\"\",\"\"output_types\"\":[\"\"executive_summary\"\"],\"\"tone\"\":\"\"professional_corporate\"\"}')"
     ]
   }
 }

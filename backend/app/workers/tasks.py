@@ -45,6 +45,7 @@ async def process_ingestion(
         primary_provider=LLMProvider(settings.DEFAULT_LLM_PROVIDER),
         anthropic_api_key=settings.ANTHROPIC_API_KEY,
         openai_api_key=settings.OPENAI_API_KEY,
+        gemini_api_key=settings.GEMINI_API_KEY,
     )
 
     extractor = ContentExtractor()
